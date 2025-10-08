@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use symphonia::core::{conv::FromSample, sample::u24};
 
 /// A resource of raw f32 audio samples stored in deinterleaved format.
@@ -29,6 +31,15 @@ impl DecodedAudioF32 {
     /// samples).
     pub fn frames(&self) -> usize {
         self.data[0].len()
+    }
+
+    /// Get the data in interleaved format.
+    pub fn as_interleaved(&self) -> Vec<f32> {
+        fast_interleave::interleave_to_vec_variable(
+            &self.data,
+            0..self.frames(),
+            NonZeroUsize::new(self.data.len()).unwrap(),
+        )
     }
 }
 

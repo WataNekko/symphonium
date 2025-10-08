@@ -1,6 +1,6 @@
 [package]
 name = "symphonium"
-version = "0.6.2"
+version = "0.6.3"
 edition = "2021"
 license = "MPL-2.0"
 authors = ["Billy Messenger <billydm@noreply.codeberg.org>"]
@@ -104,6 +104,7 @@ stretch-sinc-resampler = ["resampler"]
 
 [dependencies]
 symphonia = { version = "0.5.4", default-features = false }
+fast-interleave = "0.1.3"
 fixed-resample = { version = "0.9.1", default-features = false, features = ["resampler"], optional = true }
 log = "0.4"
 
