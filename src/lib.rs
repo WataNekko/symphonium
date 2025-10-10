@@ -58,6 +58,18 @@ impl SymphoniumLoader {
         }
     }
 
+    pub fn with_codec_registry_and_probe(
+        codec_registry: &'static CodecRegistry,
+        probe: &'static Probe,
+    ) -> Self {
+        Self {
+            #[cfg(feature = "resampler")]
+            resamplers: HashMap::new(),
+            codec_registry,
+            probe,
+        }
+    }
+
     /// Load an audio file from the given path.
     ///
     /// * `path` - The path to the audio file stored on disk.
