@@ -6,7 +6,7 @@ use symphonia::core::{conv::FromSample, sample::u24};
 ///
 /// This struct stores samples
 /// in their native sample format when possible to save memory.
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub struct DecodedAudioF32 {
     pub data: Vec<Vec<f32>>,
     pub sample_rate: u32,
@@ -74,7 +74,7 @@ impl Into<DecodedAudio> for DecodedAudioF32 {
 ///
 /// This struct stores samples
 /// in their native sample format when possible to save memory.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct DecodedAudio {
     resource_type: DecodedAudioType,
     sample_rate: u32,
@@ -92,7 +92,7 @@ pub struct DecodedAudio {
 /// converting two's compliment numbers from 32 bit to 24 bit and vice-versa
 /// is tricky and less performant. Instead, just convert the data into `u24`
 /// format.
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 pub enum DecodedAudioType {
     U8(Vec<Vec<u8>>),
     U16(Vec<Vec<u16>>),
