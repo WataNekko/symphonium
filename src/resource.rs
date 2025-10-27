@@ -6,6 +6,7 @@ use symphonia::core::{conv::FromSample, sample::u24};
 ///
 /// This struct stores samples
 /// in their native sample format when possible to save memory.
+#[derive(Clone, PartialEq)]
 pub struct DecodedAudioF32 {
     pub data: Vec<Vec<f32>>,
     pub sample_rate: u32,
@@ -43,6 +44,18 @@ impl DecodedAudioF32 {
     }
 }
 
+impl std::fmt::Debug for DecodedAudioF32 {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "DecodedAudioF32 {{ channels: {}, frames: {}, sample_rate: {} }}",
+            self.data.len(),
+            self.data[0].len(),
+            self.sample_rate
+        )
+    }
+}
+
 impl Into<DecodedAudio> for DecodedAudioF32 {
     fn into(self) -> DecodedAudio {
         let channels = self.channels();
@@ -61,7 +74,7 @@ impl Into<DecodedAudio> for DecodedAudioF32 {
 ///
 /// This struct stores samples
 /// in their native sample format when possible to save memory.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DecodedAudio {
     resource_type: DecodedAudioType,
     sample_rate: u32,
@@ -79,7 +92,7 @@ pub struct DecodedAudio {
 /// converting two's compliment numbers from 32 bit to 24 bit and vice-versa
 /// is tricky and less performant. Instead, just convert the data into `u24`
 /// format.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum DecodedAudioType {
     U8(Vec<Vec<u8>>),
     U16(Vec<Vec<u16>>),
