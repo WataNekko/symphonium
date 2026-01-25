@@ -8,6 +8,11 @@ use symphonia::core::conv::FromSample;
 use symphonia::core::probe::ProbeResult;
 use symphonia::core::sample::{i24, u24};
 
+#[cfg(all(feature = "log", not(feature = "tracing")))]
+use log::warn;
+#[cfg(feature = "tracing")]
+use tracing::warn;
+
 use crate::DecodedAudioF32;
 
 use super::resource::{DecodedAudio, DecodedAudioType};
@@ -984,7 +989,11 @@ fn decode_f64_packet(
 }
 
 fn decode_warning(err: &str) {
+    #[cfg(any(feature = "tracing", feature = "log"))]
     // Decode errors are not fatal. Print the error message and try to decode the next
     // packet as usual.
-    log::warn!("Symphonia decode warning: {}", err);
+    warn!("Symphonia decode warning: {}", err);
+
+    #[cfg(not(any(feature = "tracing", feature = "log")))]
+    let _ = err;
 }

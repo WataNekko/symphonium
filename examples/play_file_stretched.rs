@@ -18,7 +18,12 @@ use std::{
 use symphonium::{DecodedAudio, SymphoniumLoader};
 
 pub fn main() {
-    simple_log::quick!("info");
+    tracing::subscriber::set_global_default(
+        tracing_subscriber::FmtSubscriber::builder()
+            .with_max_level(tracing::Level::DEBUG)
+            .finish(),
+    )
+    .unwrap();
 
     let args: Vec<String> = std::env::args().collect();
     if args.len() == 1 {
@@ -37,7 +42,7 @@ pub fn main() {
     let device = host.default_output_device().unwrap();
     let config = device.default_output_config().unwrap();
 
-    let sample_rate = NonZeroU32::new(config.sample_rate().0).unwrap();
+    let sample_rate = NonZeroU32::new(config.sample_rate()).unwrap();
     let channels = config.channels() as usize;
     let max_buffer_size = match config.buffer_size() {
         SupportedBufferSize::Range { max, .. } => *max,
@@ -45,7 +50,7 @@ pub fn main() {
     } as usize;
     assert!(channels == 2);
 
-    log::info!("Selected stream sample rate: {}", sample_rate);
+    tracing::info!("Selected stream sample rate: {}", sample_rate);
 
     let mut loader = SymphoniumLoader::new();
     let audio_data: DecodedAudio = loader
@@ -83,7 +88,7 @@ pub fn main() {
                 )
             },
             move |e| {
-                log::error!("an error occured on stream: {}", e);
+                tracing::error!("an error occured on stream: {}", e);
                 finished_playing_2.store(true, Ordering::Relaxed);
             },
             None,

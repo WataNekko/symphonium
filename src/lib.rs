@@ -11,6 +11,11 @@ use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::{Hint, Probe, ProbeResult};
 
+#[cfg(all(feature = "log", not(feature = "tracing")))]
+use log::warn;
+#[cfg(feature = "tracing")]
+use tracing::warn;
+
 // Re-export symphonia
 pub use symphonia;
 
@@ -448,8 +453,11 @@ impl SymphoniumLoader {
 
         let sample_rate = track.codec_params.sample_rate.and_then(|sr| {
             let sr = NonZeroU32::new(sr);
-            if sr.is_none() {
-                log::warn!("Audio source returned a sample rate of 0");
+            #[cfg(any(feature = "tracing", feature = "log"))]
+            {
+                if sr.is_none() {
+                    warn!("Audio source returned a sample rate of 0");
+                }
             }
             sr
         });
@@ -702,7 +710,8 @@ fn decode<'a>(
     >,
 ) -> Result<DecodedAudio, LoadError> {
     let original_sample_rate = probed.sample_rate.unwrap_or_else(|| {
-        log::warn!("Audio resource has an unkown sample rate. Assuming a sample rate of 44100...");
+        #[cfg(any(feature = "tracing", feature = "log"))]
+        warn!("Audio resource has an unkown sample rate. Assuming a sample rate of 44100...");
         NonZeroU32::new(44100).unwrap()
     });
 
@@ -748,7 +757,8 @@ fn decode_f32<'a>(
     >,
 ) -> Result<DecodedAudioF32, LoadError> {
     let original_sample_rate = probed.sample_rate.unwrap_or_else(|| {
-        log::warn!("Audio resource has an unkown sample rate. Assuming a sample rate of 44100...");
+        #[cfg(any(feature = "tracing", feature = "log"))]
+        warn!("Audio resource has an unkown sample rate. Assuming a sample rate of 44100...");
         NonZeroU32::new(44100).unwrap()
     });
 
@@ -825,7 +835,8 @@ fn decode_f32_stretched(
     use fixed_resample::FixedResampler;
 
     let original_sample_rate = probed.sample_rate.unwrap_or_else(|| {
-        log::warn!("Audio resource has an unkown sample rate. Assuming a sample rate of 44100...");
+        #[cfg(any(feature = "tracing", feature = "log"))]
+        warn!("Audio resource has an unkown sample rate. Assuming a sample rate of 44100...");
         NonZeroU32::new(44100).unwrap()
     });
 
