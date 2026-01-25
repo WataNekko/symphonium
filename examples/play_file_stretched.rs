@@ -8,6 +8,7 @@ use cpal::{
     SupportedBufferSize,
 };
 use std::{
+    num::NonZeroU32,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -36,7 +37,7 @@ pub fn main() {
     let device = host.default_output_device().unwrap();
     let config = device.default_output_config().unwrap();
 
-    let sample_rate = config.sample_rate().0;
+    let sample_rate = NonZeroU32::new(config.sample_rate().0).unwrap();
     let channels = config.channels() as usize;
     let max_buffer_size = match config.buffer_size() {
         SupportedBufferSize::Range { max, .. } => *max,
@@ -48,7 +49,7 @@ pub fn main() {
 
     let mut loader = SymphoniumLoader::new();
     let audio_data: DecodedAudio = loader
-        .load_f32_stretched(
+        .load_stretched(
             file_path,
             ratio,
             Some(sample_rate), // target_sample_rate

@@ -8,6 +8,7 @@ use cpal::{
     SupportedBufferSize,
 };
 use std::{
+    num::NonZeroU32,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -31,7 +32,7 @@ pub fn main() {
     let device = host.default_output_device().unwrap();
     let config = device.default_output_config().unwrap();
 
-    let sample_rate = config.sample_rate().0;
+    let sample_rate = NonZeroU32::new(config.sample_rate().0).unwrap();
     let channels = config.channels() as usize;
     let max_buffer_size = match config.buffer_size() {
         SupportedBufferSize::Range { max, .. } => *max,
@@ -46,8 +47,6 @@ pub fn main() {
         .load(
             file_path,
             #[cfg(feature = "resampler")]
-            // Try changing this to `Some(44100)` or `Some(48000)` to
-            // see automatic resampling in action.
             Some(sample_rate),
             #[cfg(feature = "resampler")]
             symphonium::ResampleQuality::default(),

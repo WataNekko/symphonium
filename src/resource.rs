@@ -1,4 +1,4 @@
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU32, NonZeroUsize};
 
 use symphonia::core::{conv::FromSample, sample::u24};
 
@@ -9,18 +9,36 @@ use symphonia::core::{conv::FromSample, sample::u24};
 #[derive(Clone)]
 pub struct DecodedAudioF32 {
     pub data: Vec<Vec<f32>>,
-    pub sample_rate: u32,
+    /// The sample rate of this rate.
+    pub sample_rate: NonZeroU32,
+    /// The sample rate of the audio resource before it was resampled
+    /// (if it was resampled).
+    pub original_sample_rate: NonZeroU32,
 }
 
 impl DecodedAudioF32 {
-    pub fn new(data: Vec<Vec<f32>>, sample_rate: u32) -> Self {
+    /// Construct a new `DecedAudioF32` resource.
+    ///
+    /// * `data` - The deinterleaved audio data.
+    /// * `sample_rate` - The sample rate of this resource.
+    /// * `original_sample_rate` - The sample rate of the audio resource before
+    /// it was resampled (if it was resampled).
+    pub fn new(
+        data: Vec<Vec<f32>>,
+        sample_rate: NonZeroU32,
+        original_sample_rate: NonZeroU32,
+    ) -> Self {
         let frames = data[0].len();
 
         for ch in data.iter().skip(1) {
             assert_eq!(ch.len(), frames);
         }
 
-        Self { data, sample_rate }
+        Self {
+            data,
+            sample_rate,
+            original_sample_rate,
+        }
     }
 
     /// The number of channels in this resource.
@@ -64,6 +82,7 @@ impl Into<DecodedAudio> for DecodedAudioF32 {
         DecodedAudio {
             resource_type: DecodedAudioType::F32(self.data),
             sample_rate: self.sample_rate,
+            original_sample_rate: self.original_sample_rate,
             channels,
             frames,
         }
@@ -77,7 +96,8 @@ impl Into<DecodedAudio> for DecodedAudioF32 {
 #[derive(Debug, Clone)]
 pub struct DecodedAudio {
     resource_type: DecodedAudioType,
-    sample_rate: u32,
+    sample_rate: NonZeroU32,
+    original_sample_rate: NonZeroU32,
     channels: usize,
     frames: usize,
 }
@@ -106,7 +126,17 @@ pub enum DecodedAudioType {
 }
 
 impl DecodedAudio {
-    pub fn new(resource_type: DecodedAudioType, sample_rate: u32) -> Self {
+    /// Construct a new `DecodedAudio` resource.
+    ///
+    /// * `resource_type` - The deinterleaved audio data.
+    /// * `sample_rate` - The sample rate of this resource.
+    /// * `original_sample_rate` - The sample rate of the audio resource before
+    /// it was resampled (if it was resampled).
+    pub fn new(
+        resource_type: DecodedAudioType,
+        sample_rate: NonZeroU32,
+        original_sample_rate: NonZeroU32,
+    ) -> Self {
         let (channels, frames) = match &resource_type {
             DecodedAudioType::U8(b) => {
                 let len = b[0].len();
@@ -176,6 +206,7 @@ impl DecodedAudio {
         Self {
             resource_type,
             sample_rate,
+            original_sample_rate,
             channels,
             frames,
         }
@@ -193,8 +224,14 @@ impl DecodedAudio {
     }
 
     /// The sample rate of this resource in samples per second.
-    pub fn sample_rate(&self) -> u32 {
+    pub fn sample_rate(&self) -> NonZeroU32 {
         self.sample_rate
+    }
+
+    /// The sample rate of the audio resource before it was resampled
+    /// (if it was resampled).
+    pub fn original_sample_rate(&self) -> NonZeroU32 {
+        self.original_sample_rate
     }
 
     pub fn get(&self) -> &DecodedAudioType {
@@ -482,8 +519,11 @@ mod tests {
 
     #[test]
     fn pcm_fill_range_test() {
-        let test_pcm =
-            DecodedAudio::new(DecodedAudioType::F32(vec![vec![1.0, 2.0, 3.0, 4.0]]), 44100);
+        let test_pcm = DecodedAudio::new(
+            DecodedAudioType::F32(vec![vec![1.0, 2.0, 3.0, 4.0]]),
+            NonZeroU32::new(44100).unwrap(),
+            NonZeroU32::new(44100).unwrap(),
+        );
 
         let mut out_buf: [f32; 8] = [10.0; 8];
 

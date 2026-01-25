@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU32, NonZeroUsize};
 
 use symphonia::core::audio::AudioBufferRef;
 use symphonia::core::audio::{AudioBuffer, Signal};
@@ -19,7 +19,8 @@ const SHRINK_THRESHOLD: usize = 4096;
 pub(crate) fn decode_resampled(
     probed: &mut ProbeResult,
     codec_registry: &CodecRegistry,
-    target_sample_rate: u32,
+    sample_rate: NonZeroU32,
+    original_sample_rate: NonZeroU32,
     num_channels: NonZeroUsize,
     resampler: &mut fixed_resample::FixedResampler<f32, { crate::MAX_CHANNELS }>,
     max_bytes: usize,
@@ -172,14 +173,19 @@ pub(crate) fn decode_resampled(
         assert_eq!(final_buf[0].len(), final_output_frames.unwrap());
     }
 
-    Ok(DecodedAudioF32::new(final_buf, target_sample_rate))
+    Ok(DecodedAudioF32::new(
+        final_buf,
+        sample_rate,
+        original_sample_rate,
+    ))
 }
 
 pub(crate) fn decode_f32(
     probed: &mut ProbeResult,
     num_channels: NonZeroUsize,
     codec_registry: &CodecRegistry,
-    sample_rate: u32,
+    sample_rate: NonZeroU32,
+    original_sample_rate: NonZeroU32,
     max_bytes: usize,
 ) -> Result<DecodedAudioF32, LoadError> {
     // Get the default track in the audio stream.
@@ -264,14 +270,19 @@ pub(crate) fn decode_f32(
 
     shrink_buffer(&mut final_buf);
 
-    Ok(DecodedAudioF32::new(final_buf, sample_rate))
+    Ok(DecodedAudioF32::new(
+        final_buf,
+        sample_rate,
+        original_sample_rate,
+    ))
 }
 
 pub(crate) fn decode_native_bitdepth(
     probed: &mut ProbeResult,
     num_channels: NonZeroUsize,
     codec_registry: &CodecRegistry,
-    sample_rate: u32,
+    sample_rate: NonZeroU32,
+    original_sample_rate: NonZeroU32,
     max_bytes: usize,
 ) -> Result<DecodedAudio, LoadError> {
     // Get the default track in the audio stream.
@@ -834,7 +845,11 @@ pub(crate) fn decode_native_bitdepth(
         }
     };
 
-    Ok(DecodedAudio::new(pcm_type, sample_rate))
+    Ok(DecodedAudio::new(
+        pcm_type,
+        sample_rate,
+        original_sample_rate,
+    ))
 }
 
 fn shrink_buffer<T>(channels: &mut [Vec<T>]) {
