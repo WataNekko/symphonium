@@ -9,7 +9,7 @@ use symphonia::core::{conv::FromSample, sample::u24};
 #[derive(Clone)]
 pub struct DecodedAudioF32 {
     pub data: Vec<Vec<f32>>,
-    /// The sample rate of this rate.
+    /// The sample rate of this audio resource.
     pub sample_rate: NonZeroU32,
     /// The sample rate of the audio resource before it was resampled
     /// (if it was resampled).
