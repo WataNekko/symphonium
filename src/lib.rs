@@ -20,7 +20,7 @@
 //! // Decode the probed data.
 //! let audio_data = loader
 //!     .decode(
-//!         // The path to the audio file.
+//!         // The probed audio data.
 //!         probed,    
 //!         // The target sample rate. If this differs from the
 //!         // file's sample rate, then it will be resampled.
