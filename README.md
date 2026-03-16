@@ -2,7 +2,7 @@
 
 [![Documentation](https://docs.rs/symphonium/badge.svg)](https://docs.rs/symphonium)
 [![Crates.io](https://img.shields.io/crates/v/symphonium.svg)](https://crates.io/crates/symphonium)
-[![License](https://img.shields.io/crates/l/symphonium.svg)](https://codeberg.org/Meadowlark/symphonium/blob/main/LICENSE)
+[![License](https://img.shields.io/crates/l/symphonium.svg)](https://codeberg.org/Meadowlark/symphonium/blob/main/LICENSE-MIT)
 
 An unofficial easy-to-use wrapper around [Symphonia](https://github.com/pdeljanov/Symphonia) for loading audio files. It also handles resampling at load-time.
 
