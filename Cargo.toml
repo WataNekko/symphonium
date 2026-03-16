@@ -24,7 +24,6 @@ default = [
     "fft-resampler",
     "opt-simd",
     "tracing",
-    "stretch-sinc-resampler"
 ]
 
 # Enable specific codecs and formats.
