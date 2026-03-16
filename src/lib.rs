@@ -23,9 +23,9 @@
 //!         // file's sample rate, then it will be resampled.
 //!         // If you wish to never resample, set this to `None`.
 //!         Some(target_sample_rate),
-//!         // The quality of the resampling algorithm. Normal
-//!         // is recommended for most applications.
-//!         ResampleQuality::Normal,
+//!         // The quality of the resampling algorithm. The
+//!         // default is recommended for most applications.
+//!         ResampleQuality::default(),
 //!         // The maximum size a file can be in bytes before an
 //!         // error is returned. This is to protect against
 //!         // out of memory errors when loading really long
@@ -91,6 +91,8 @@ use std::num::{NonZeroU32, NonZeroUsize};
 use std::path::Path;
 
 #[cfg(feature = "resampler")]
+use fixed_resample::{PacketResampler, Sequential};
+#[cfg(feature = "resampler")]
 use std::collections::HashMap;
 
 use symphonia::core::codecs::CodecRegistry;
@@ -126,15 +128,12 @@ use error::LoadError;
 /// The default maximum size of an audio file in bytes.
 pub static DEFAULT_MAX_BYTES: usize = 1_000_000_000;
 
-#[cfg(feature = "resampler")]
-const MAX_CHANNELS: usize = 16;
-
 /// Used to load audio files into RAM. This stores samples in
 /// their native sample format when possible to save memory.
 pub struct SymphoniumLoader {
     // Re-use resamplers to improve performance.
     #[cfg(feature = "resampler")]
-    resamplers: HashMap<ResamplerKey, fixed_resample::FixedResampler<f32, MAX_CHANNELS>>,
+    resamplers: HashMap<ResamplerKey, PacketResampler<f32, Sequential<f32>>>,
 
     codec_registry: &'static CodecRegistry,
     probe: &'static Probe,
@@ -253,9 +252,7 @@ impl SymphoniumLoader {
         path: P,
         target_sample_rate: NonZeroU32,
         max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(
-            ResamplerParams,
-        ) -> &'a mut fixed_resample::FixedResampler<f32, MAX_CHANNELS>,
+        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
     ) -> Result<DecodedAudio, LoadError> {
         let probed = self.probe_from_file(path)?;
         self.decode_probed_with_resampler(probed, target_sample_rate, max_bytes, get_resampler)
@@ -281,9 +278,7 @@ impl SymphoniumLoader {
         hint: Option<Hint>,
         target_sample_rate: NonZeroU32,
         max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(
-            ResamplerParams,
-        ) -> &'a mut fixed_resample::FixedResampler<f32, MAX_CHANNELS>,
+        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
     ) -> Result<DecodedAudio, LoadError> {
         let probed = self.probe_from_source(source, hint)?;
         self.decode_probed_with_resampler(probed, target_sample_rate, max_bytes, get_resampler)
@@ -380,9 +375,7 @@ impl SymphoniumLoader {
         path: P,
         target_sample_rate: NonZeroU32,
         max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(
-            ResamplerParams,
-        ) -> &'a mut fixed_resample::FixedResampler<f32, MAX_CHANNELS>,
+        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
     ) -> Result<DecodedAudioF32, LoadError> {
         let probed = self.probe_from_file(path)?;
         self.decode_probed_f32_with_resampler(probed, target_sample_rate, max_bytes, get_resampler)
@@ -409,9 +402,7 @@ impl SymphoniumLoader {
         hint: Option<Hint>,
         target_sample_rate: NonZeroU32,
         max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(
-            ResamplerParams,
-        ) -> &'a mut fixed_resample::FixedResampler<f32, MAX_CHANNELS>,
+        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
     ) -> Result<DecodedAudioF32, LoadError> {
         let probed = self.probe_from_source(source, hint)?;
         self.decode_probed_f32_with_resampler(probed, target_sample_rate, max_bytes, get_resampler)
@@ -433,21 +424,17 @@ impl SymphoniumLoader {
     /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
     /// doesn't match the source sample rate.
     ///     - Has no effect if `target_sample_rate` is `None`.
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
+    /// * `config` - Extra configuration options.
     #[cfg(feature = "stretch-sinc-resampler")]
     pub fn load_stretched<P: AsRef<Path>>(
         &mut self,
         path: P,
         stretch: f64,
         target_sample_rate: Option<NonZeroU32>,
-        max_bytes: Option<usize>,
+        config: &DecodeStretchedConfig,
     ) -> Result<DecodedAudioF32, LoadError> {
         let probed = self.probe_from_file(path)?;
-        self.decode_probed_stretched(probed, stretch, target_sample_rate, max_bytes)
+        self.decode_probed_stretched(probed, stretch, target_sample_rate, config)
     }
 
     /// Load an audio source from RAM and convert to an f32 sample format. The sample will be
@@ -468,11 +455,7 @@ impl SymphoniumLoader {
     /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
     /// doesn't match the source sample rate.
     ///     - Has no effect if `target_sample_rate` is `None`.
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
+    /// * `config` - Extra configuration options.
     #[cfg(feature = "stretch-sinc-resampler")]
     pub fn load_from_source_stretched(
         &mut self,
@@ -480,10 +463,10 @@ impl SymphoniumLoader {
         hint: Option<Hint>,
         stretch: f64,
         target_sample_rate: Option<NonZeroU32>,
-        max_bytes: Option<usize>,
+        config: &DecodeStretchedConfig,
     ) -> Result<DecodedAudioF32, LoadError> {
         let probed = self.probe_from_source(source, hint)?;
-        self.decode_probed_stretched(probed, stretch, target_sample_rate, max_bytes)
+        self.decode_probed_stretched(probed, stretch, target_sample_rate, config)
     }
 
     /// Load an audio file from the given path and probe its metadata without decoding it.
@@ -627,9 +610,7 @@ impl SymphoniumLoader {
         probed: ProbedAudioSource,
         target_sample_rate: NonZeroU32,
         max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(
-            ResamplerParams,
-        ) -> &'a mut fixed_resample::FixedResampler<f32, MAX_CHANNELS>,
+        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
     ) -> Result<DecodedAudio, LoadError> {
         decode(
             probed,
@@ -701,9 +682,7 @@ impl SymphoniumLoader {
         probed: ProbedAudioSource,
         target_sample_rate: NonZeroU32,
         max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(
-            ResamplerParams,
-        ) -> &'a mut fixed_resample::FixedResampler<f32, MAX_CHANNELS>,
+        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
     ) -> Result<DecodedAudioF32, LoadError> {
         decode_f32(
             probed,
@@ -730,25 +709,21 @@ impl SymphoniumLoader {
     /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
     /// doesn't match the source sample rate.
     ///     - Has no effect if `target_sample_rate` is `None`.
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
+    /// * `config` - Extra configuration options.
     #[cfg(feature = "stretch-sinc-resampler")]
     pub fn decode_probed_stretched(
         &mut self,
         probed: ProbedAudioSource,
         stretch: f64,
         target_sample_rate: Option<NonZeroU32>,
-        max_bytes: Option<usize>,
+        config: &DecodeStretchedConfig,
     ) -> Result<DecodedAudioF32, LoadError> {
         decode_f32_stretched(
             probed,
             stretch,
             self.codec_registry,
-            max_bytes,
             target_sample_rate,
+            config,
         )
     }
 }
@@ -795,10 +770,9 @@ fn decode<'a>(
     #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
     #[cfg(feature = "resampler")] get_resampler: impl FnOnce(
         ResamplerParams,
-    )
-        -> &'a mut fixed_resample::FixedResampler<
+    ) -> &'a mut PacketResampler<
         f32,
-        MAX_CHANNELS,
+        Sequential<f32>,
     >,
 ) -> Result<DecodedAudio, LoadError> {
     let original_sample_rate = probed.sample_rate.unwrap_or_else(|| {
@@ -842,10 +816,9 @@ fn decode_f32<'a>(
     #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
     #[cfg(feature = "resampler")] get_resampler: impl FnOnce(
         ResamplerParams,
-    )
-        -> &'a mut fixed_resample::FixedResampler<
+    ) -> &'a mut PacketResampler<
         f32,
-        MAX_CHANNELS,
+        Sequential<f32>,
     >,
 ) -> Result<DecodedAudioF32, LoadError> {
     let original_sample_rate = probed.sample_rate.unwrap_or_else(|| {
@@ -888,9 +861,7 @@ fn resample<'a>(
     max_bytes: Option<usize>,
     target_sample_rate: NonZeroU32,
     original_sample_rate: NonZeroU32,
-    get_resampler: impl FnOnce(
-        ResamplerParams,
-    ) -> &'a mut fixed_resample::FixedResampler<f32, MAX_CHANNELS>,
+    get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
 ) -> Result<DecodedAudioF32, LoadError> {
     let resampler = get_resampler(ResamplerParams {
         num_channels: source.num_channels,
@@ -898,10 +869,10 @@ fn resample<'a>(
         target_sample_rate,
     });
 
-    if resampler.num_channels() != source.num_channels {
+    if resampler.nbr_channels() != source.num_channels.get() {
         return Err(LoadError::InvalidResampler {
             needed_channels: source.num_channels.get(),
-            got_channels: resampler.num_channels().get(),
+            got_channels: resampler.nbr_channels(),
         });
     }
 
@@ -917,14 +888,36 @@ fn resample<'a>(
 }
 
 #[cfg(feature = "stretch-sinc-resampler")]
+pub struct DecodeStretchedConfig {
+    pub max_bytes: usize,
+    pub sinc_len: usize,
+    pub window_func: fixed_resample::rubato::WindowFunction,
+    pub oversampling_factor: usize,
+    pub interpolation: fixed_resample::rubato::SincInterpolationType,
+}
+
+#[cfg(feature = "stretch-sinc-resampler")]
+impl Default for DecodeStretchedConfig {
+    fn default() -> Self {
+        Self {
+            max_bytes: DEFAULT_MAX_BYTES,
+            sinc_len: 128,
+            window_func: fixed_resample::rubato::WindowFunction::Blackman2,
+            oversampling_factor: 256,
+            interpolation: fixed_resample::rubato::SincInterpolationType::Quadratic,
+        }
+    }
+}
+
+#[cfg(feature = "stretch-sinc-resampler")]
 fn decode_f32_stretched(
     mut probed: ProbedAudioSource,
     stretch: f64,
     codec_registry: &'static CodecRegistry,
-    max_bytes: Option<usize>,
     target_sample_rate: Option<NonZeroU32>,
+    config: &DecodeStretchedConfig,
 ) -> Result<DecodedAudioF32, LoadError> {
-    use fixed_resample::FixedResampler;
+    use fixed_resample::rubato;
 
     let original_sample_rate = probed.sample_rate.unwrap_or_else(|| {
         #[cfg(any(feature = "tracing", feature = "log"))]
@@ -943,19 +936,23 @@ fn decode_f32_stretched(
         let out_sample_rate = target_sample_rate.unwrap_or(original_sample_rate);
         let ratio = (out_sample_rate.get() as f64 / original_sample_rate.get() as f64) * stretch;
 
-        let mut resampler = FixedResampler::<f32, MAX_CHANNELS>::arbitrary_ratio_sinc(
-            original_sample_rate.get(),
-            ratio,
-            probed.num_channels,
-            false,
-        );
-
-        if resampler.num_channels() != probed.num_channels {
-            return Err(LoadError::InvalidResampler {
-                needed_channels: probed.num_channels.get(),
-                got_channels: resampler.num_channels().get(),
-            });
-        }
+        let mut resampler = PacketResampler::from_custom(Box::new(
+            rubato::Async::new_sinc(
+                ratio,
+                1.0,
+                &rubato::SincInterpolationParameters {
+                    sinc_len: config.sinc_len,
+                    f_cutoff: rubato::calculate_cutoff(config.sinc_len, config.window_func),
+                    oversampling_factor: config.oversampling_factor,
+                    interpolation: config.interpolation,
+                    window: config.window_func,
+                },
+                512,
+                probed.num_channels.get(),
+                rubato::FixedAsync::Input,
+            )
+            .unwrap(),
+        ));
 
         return decode::decode_resampled(
             &mut probed.probed,
@@ -964,7 +961,7 @@ fn decode_f32_stretched(
             original_sample_rate,
             probed.num_channels,
             &mut resampler,
-            max_bytes.unwrap_or(DEFAULT_MAX_BYTES),
+            config.max_bytes,
         );
     }
 
@@ -974,6 +971,6 @@ fn decode_f32_stretched(
         codec_registry,
         original_sample_rate,
         original_sample_rate,
-        max_bytes.unwrap_or(DEFAULT_MAX_BYTES),
+        config.max_bytes,
     )
 }

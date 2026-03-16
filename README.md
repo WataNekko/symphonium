@@ -23,9 +23,9 @@ let audio_data = loader
         // file's sample rate, then it will be resampled.
         // If you wish to never resample, set this to `None`.
         Some(sample_rate),
-        // The quality of the resampling algorithm. Normal
-        // is recommended for most applications.
-        ResampleQuality::Normal,
+        // The quality of the resampling algorithm. The default
+        // (High) quality is recommended for most applications.
+        ResampleQuality::default(),
         // The maximum size a file can be in bytes before an
         // error is returned. This is to protect against
         // out of memory errors when loading really long

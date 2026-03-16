@@ -8,6 +8,11 @@ use symphonia::core::conv::FromSample;
 use symphonia::core::probe::ProbeResult;
 use symphonia::core::sample::{i24, u24};
 
+#[cfg(feature = "resampler")]
+use fixed_resample::rubato::audioadapter::Adapter;
+#[cfg(feature = "resampler")]
+use fixed_resample::{PacketResampler, Sequential};
+
 #[cfg(all(feature = "log", not(feature = "tracing")))]
 use log::warn;
 #[cfg(feature = "tracing")]
@@ -18,6 +23,11 @@ use crate::DecodedAudioF32;
 use super::resource::{DecodedAudio, DecodedAudioType};
 use super::LoadError;
 
+#[cfg(feature = "resampler")]
+mod adapter;
+#[cfg(feature = "resampler")]
+use adapter::SequentialSliceOfSlices;
+
 const SHRINK_THRESHOLD: usize = 4096;
 
 #[cfg(feature = "resampler")]
@@ -27,7 +37,7 @@ pub(crate) fn decode_resampled(
     sample_rate: NonZeroU32,
     original_sample_rate: NonZeroU32,
     num_channels: NonZeroUsize,
-    resampler: &mut fixed_resample::FixedResampler<f32, { crate::MAX_CHANNELS }>,
+    resampler: &mut PacketResampler<f32, Sequential<f32>>,
     max_bytes: usize,
 ) -> Result<DecodedAudioF32, LoadError> {
     use fixed_resample::LastPacketInfo;
@@ -99,6 +109,7 @@ pub(crate) fn decode_resampled(
 
                 decoded.convert(tmp_conversion_buf);
 
+                let decoded_channels = tmp_conversion_buf.spec().channels.count();
                 let decoded_frames = tmp_conversion_buf.frames();
                 total_in_frames += decoded_frames;
 
@@ -122,11 +133,22 @@ pub(crate) fn decode_resampled(
                 };
 
                 resampler.process(
-                    tmp_conversion_buf.planes().planes(),
-                    0..decoded_frames,
-                    |in_buf| {
-                        for (out_ch, in_ch) in final_buf.iter_mut().zip(in_buf.iter()) {
-                            out_ch.extend_from_slice(in_ch);
+                    &SequentialSliceOfSlices::new(
+                        tmp_conversion_buf.planes().planes(),
+                        decoded_channels,
+                        decoded_frames,
+                    ),
+                    None,
+                    None,
+                    |in_buf, frames| {
+                        for ch in 0..in_buf.channels().min(final_buf.len()) {
+                            fixed_resample::extend_from_adapter_channel(
+                                &mut final_buf[ch],
+                                in_buf,
+                                0,
+                                ch,
+                                frames,
+                            );
                         }
                     },
                     last_packet,
@@ -152,12 +174,19 @@ pub(crate) fn decode_resampled(
         if final_buf[0].len() < final_output_frames {
             let desired_output_frames = final_output_frames - final_buf[0].len();
 
-            resampler.process::<&[f32]>(
-                &[],
-                0..0,
-                |in_buf| {
-                    for (out_ch, in_ch) in final_buf.iter_mut().zip(in_buf.iter()) {
-                        out_ch.extend_from_slice(in_ch);
+            resampler.process(
+                &SequentialSliceOfSlices::new(&[&[]], 0, 0),
+                Some(0..0),
+                None,
+                |in_buf, frames| {
+                    for ch in 0..in_buf.channels().min(final_buf.len()) {
+                        fixed_resample::extend_from_adapter_channel(
+                            &mut final_buf[ch],
+                            in_buf,
+                            0,
+                            ch,
+                            frames,
+                        );
                     }
                 },
                 Some(LastPacketInfo {

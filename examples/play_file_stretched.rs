@@ -27,7 +27,7 @@ pub fn main() {
 
     let args: Vec<String> = std::env::args().collect();
     if args.len() == 1 {
-        println!("usage: cargo run --example play_file_repitched <ratio> <path-to-audio-file>\ne.g. cargo run --example play_file_repitched 0.75 test_files/synth_keys_44100.ogg");
+        println!("usage: cargo run --example play_file_stretched <ratio> <path-to-audio-file>\ne.g. cargo run --example play_file_stretched 0.75 test_files/synth_keys_44100.ogg");
         return;
     }
 
@@ -57,8 +57,8 @@ pub fn main() {
         .load_stretched(
             file_path,
             ratio,
-            Some(sample_rate), // target_sample_rate
-            None,              // max_bytes
+            Some(sample_rate),   // target_sample_rate
+            &Default::default(), // config
         )
         .unwrap()
         .into();

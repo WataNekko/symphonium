@@ -4,12 +4,10 @@ use std::{
     num::{NonZeroU32, NonZeroUsize},
 };
 
-use crate::MAX_CHANNELS;
-
 pub use fixed_resample;
 
-use fixed_resample::FixedResampler;
 pub use fixed_resample::ResampleQuality;
+use fixed_resample::{PacketResampler, ResamplerConfig, Sequential};
 
 /// The parameters to get a custom resampler
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -28,12 +26,12 @@ pub(crate) struct ResamplerKey {
 }
 
 pub(crate) fn get_resampler<'a>(
-    resamplers: &'a mut HashMap<ResamplerKey, FixedResampler<f32, MAX_CHANNELS>>,
+    resamplers: &'a mut HashMap<ResamplerKey, PacketResampler<f32, Sequential<f32>>>,
     resample_quality: ResampleQuality,
     pcm_sr: NonZeroU32,
     target_sr: NonZeroU32,
     num_channels: NonZeroUsize,
-) -> &'a mut FixedResampler<f32, MAX_CHANNELS> {
+) -> &'a mut PacketResampler<f32, Sequential<f32>> {
     let key = ResamplerKey {
         pcm_sr,
         target_sr,
@@ -45,12 +43,14 @@ pub(crate) fn get_resampler<'a>(
     };
 
     resamplers.entry(key).or_insert_with(|| {
-        FixedResampler::new(
-            num_channels,
+        PacketResampler::new(
+            num_channels.get(),
             pcm_sr.get(),
             target_sr.get(),
-            resample_quality,
-            false,
+            ResamplerConfig {
+                quality: resample_quality,
+                ..Default::default()
+            },
         )
     })
 }
