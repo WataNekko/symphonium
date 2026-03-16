@@ -209,7 +209,7 @@ impl SymphoniumLoader {
         let probed = self
             .probe
             .format(&hint, mss, &format_opts, &metadata_opts)
-            .map_err(|e| LoadError::UnkownFormat(e))?;
+            .map_err(LoadError::UnkownFormat)?;
 
         // Get the default track in the audio stream.
         let track = probed
@@ -252,18 +252,18 @@ impl SymphoniumLoader {
     ///
     /// * `probed` - The probed audio source.
     /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
-    /// sample rate. (No resampling will occur if the audio file's sample rate is already
-    /// the target sample rate). If this is `None`, then the file will not be resampled
-    /// and it will stay its original sample rate.
+    ///   sample rate. (No resampling will occur if the audio file's sample rate is already
+    ///   the target sample rate). If this is `None`, then the file will not be resampled
+    ///   and it will stay its original sample rate.
     ///     * Note that resampling will always convert the sample format to `f32`. If
-    /// saving memory is a concern, then set this to `None` and resample in realtime.
+    ///       saving memory is a concern, then set this to `None` and resample in realtime.
     /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
-    /// doesn't match the source sample rate.
-    ///     - Has no effect if `target_sample_rate` is `None`.
+    ///   doesn't match the source sample rate.
+    ///     * Has no effect if `target_sample_rate` is `None`.
     /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
+    ///   resource can  be in RAM. If the resulting resource is larger than this, then an error
+    ///   will be returned instead. This is useful to avoid locking up or crashing the system
+    ///   if the use tries to load a really large audio file.
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
     pub fn decode(
         &mut self,
@@ -298,11 +298,11 @@ impl SymphoniumLoader {
     ///
     /// * `probed` - The probed audio source.
     /// * `target_sample_rate` - The target sample rate. (No resampling will occur if the audio
-    /// file's sample rate is already the target sample rate).
+    ///   file's sample rate is already the target sample rate).
     /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
+    ///   resource can  be in RAM. If the resulting resource is larger than this, then an error
+    ///   will be returned instead. This is useful to avoid locking up or crashing the system
+    ///   if the use tries to load a really large audio file.
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
     /// * `get_resampler` - Get the custom sampler with the desired parameters.
     #[cfg(feature = "resampler")]
@@ -329,18 +329,18 @@ impl SymphoniumLoader {
     ///
     /// * `probed` - The probed audio source.
     /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
-    /// sample rate. (No resampling will occur if the audio file's sample rate is already
-    /// the target sample rate). If this is `None`, then the file will not be resampled
-    /// and it will stay its original sample rate.
+    ///   sample rate. (No resampling will occur if the audio file's sample rate is already
+    ///   the target sample rate). If this is `None`, then the file will not be resampled
+    ///   and it will stay its original sample rate.
     ///     * Note that resampling will always convert the sample format to `f32`. If
-    /// saving memory is a concern, then set this to `None` and resample in realtime.
+    ///       saving memory is a concern, then set this to `None` and resample in realtime.
     /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
-    /// doesn't match the source sample rate.
-    ///     - Has no effect if `target_sample_rate` is `None`.
+    ///   doesn't match the source sample rate.
+    ///     * Has no effect if `target_sample_rate` is `None`.
     /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
+    ///   resource can  be in RAM. If the resulting resource is larger than this, then an error
+    ///   will be returned instead. This is useful to avoid locking up or crashing the system
+    ///   if the use tries to load a really large audio file.
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
     pub fn decode_f32(
         &mut self,
@@ -376,11 +376,11 @@ impl SymphoniumLoader {
     ///
     /// * `probed` - The probed audio source.
     /// * `target_sample_rate` - The target sample rate. (No resampling will occur if the audio
-    /// file's sample rate is already the target sample rate).
+    ///   file's sample rate is already the target sample rate).
     /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
+    ///   resource can  be in RAM. If the resulting resource is larger than this, then an error
+    ///   will be returned instead. This is useful to avoid locking up or crashing the system
+    ///   if the use tries to load a really large audio file.
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
     /// * `get_resampler` - Get the custom sampler with the desired parameters.
     #[cfg(feature = "resampler")]
@@ -408,17 +408,17 @@ impl SymphoniumLoader {
     ///
     /// * `probed` - The probed audio source.
     /// * `stretch` - The amount of stretching (`new_length / old_length`). A value of `1.0` is no
-    /// change, a value less than `1.0` will increase the pitch & decrease the length, and a value
-    /// greater than `1.0` will decrease the pitch & increase the length. If a `target_sample_rate`
-    /// is given, then the final amount will automatically be adjusted to account for that.
+    ///   change, a value less than `1.0` will increase the pitch & decrease the length, and a value
+    ///   greater than `1.0` will decrease the pitch & increase the length. If a `target_sample_rate`
+    ///   is given, then the final amount will automatically be adjusted to account for that.
     /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
-    /// sample rate. If this is `None`, then the file will not be resampled and it will stay its
-    /// original sample rate.
+    ///   sample rate. If this is `None`, then the file will not be resampled and it will stay its
+    ///   original sample rate.
     ///     * Note that resampling will always convert the sample format to `f32`. If
-    /// saving memory is a concern, then set this to `None` and resample in realtime.
+    ///       saving memory is a concern, then set this to `None` and resample in realtime.
     /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
-    /// doesn't match the source sample rate.
-    ///     - Has no effect if `target_sample_rate` is `None`.
+    ///   doesn't match the source sample rate.
+    ///     * Has no effect if `target_sample_rate` is `None`.
     /// * `config` - Extra configuration options.
     #[cfg(feature = "stretch-sinc-resampler")]
     pub fn decode_stretched(
@@ -435,6 +435,12 @@ impl SymphoniumLoader {
             target_sample_rate,
             config,
         )
+    }
+}
+
+impl Default for SymphoniumLoader {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

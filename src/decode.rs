@@ -64,7 +64,7 @@ pub(crate) fn decode_resampled(
     // Create a decoder for the track.
     let mut decoder = codec_registry
         .make(&track.codec_params, &decode_opts)
-        .map_err(|e| LoadError::CouldNotCreateDecoder(e))?;
+        .map_err(LoadError::CouldNotCreateDecoder)?;
 
     let mut tmp_conversion_buf: Option<AudioBuffer<f32>> = None;
 
@@ -242,7 +242,7 @@ pub(crate) fn decode_f32(
     // Create a decoder for the track.
     let mut decoder = codec_registry
         .make(&track.codec_params, &decode_opts)
-        .map_err(|e| LoadError::CouldNotCreateDecoder(e))?;
+        .map_err(LoadError::CouldNotCreateDecoder)?;
 
     let mut tmp_conversion_buf: Option<AudioBuffer<f32>> = None;
 
@@ -287,7 +287,7 @@ pub(crate) fn decode_f32(
                 let converted_planes = tmp_conversion_planes.planes();
 
                 for (final_ch, decoded_ch) in final_buf.iter_mut().zip(converted_planes) {
-                    final_ch.extend_from_slice(&decoded_ch);
+                    final_ch.extend_from_slice(decoded_ch);
                 }
 
                 if file_frames.is_none() {
@@ -332,7 +332,7 @@ pub(crate) fn decode_native_bitdepth(
     // Create a decoder for the track.
     let mut decoder = codec_registry
         .make(&track.codec_params, &decode_opts)
-        .map_err(|e| LoadError::CouldNotCreateDecoder(e))?;
+        .map_err(LoadError::CouldNotCreateDecoder)?;
 
     let mut max_frames = 0;
     let mut total_frames = 0;
@@ -898,122 +898,159 @@ fn shrink_buffer<T>(channels: &mut [Vec<T>]) {
 
 #[inline]
 fn decode_u8_packet(
-    decoded_channels: &mut Vec<Vec<u8>>,
+    decoded_channels: &mut [Vec<u8>],
     packet: Cow<AudioBuffer<u8>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
-        decoded_channels[i].extend_from_slice(packet.chan(i));
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
+        ch.extend_from_slice(packet.chan(i));
     }
 }
 
 #[inline]
 fn decode_u16_packet(
-    decoded_channels: &mut Vec<Vec<u16>>,
+    decoded_channels: &mut [Vec<u16>],
     packet: Cow<AudioBuffer<u16>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
-        decoded_channels[i].extend_from_slice(packet.chan(i));
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
+        ch.extend_from_slice(packet.chan(i));
     }
 }
 
 #[inline]
 fn decode_u24_packet(
-    decoded_channels: &mut Vec<Vec<[u8; 3]>>,
+    decoded_channels: &mut [Vec<[u8; 3]>],
     packet: Cow<AudioBuffer<u24>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
         for s in packet.chan(i).iter() {
-            decoded_channels[i].push(s.to_ne_bytes());
+            ch.push(s.to_ne_bytes());
         }
     }
 }
 
 #[inline]
 fn decode_u32_packet(
-    decoded_channels: &mut Vec<Vec<f32>>,
+    decoded_channels: &mut [Vec<f32>],
     packet: Cow<AudioBuffer<u32>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
         for s in packet.chan(i).iter() {
-            decoded_channels[i].push(FromSample::from_sample(*s));
+            ch.push(FromSample::from_sample(*s));
         }
     }
 }
 
 #[inline]
 fn decode_i8_packet(
-    decoded_channels: &mut Vec<Vec<i8>>,
+    decoded_channels: &mut [Vec<i8>],
     packet: Cow<AudioBuffer<i8>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
-        decoded_channels[i].extend_from_slice(packet.chan(i));
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
+        ch.extend_from_slice(packet.chan(i));
     }
 }
 
 #[inline]
 fn decode_i16_packet(
-    decoded_channels: &mut Vec<Vec<i16>>,
+    decoded_channels: &mut [Vec<i16>],
     packet: Cow<AudioBuffer<i16>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
-        decoded_channels[i].extend_from_slice(packet.chan(i));
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
+        ch.extend_from_slice(packet.chan(i));
     }
 }
 
 #[inline]
 fn decode_i24_packet(
-    decoded_channels: &mut Vec<Vec<[u8; 3]>>,
+    decoded_channels: &mut [Vec<[u8; 3]>],
     packet: Cow<AudioBuffer<i24>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
         for s in packet.chan(i).iter() {
-            // Converting a two's compiliment number from 32 bit to 24 bit and vice-versa
-            // is tricky and less performant. So instead just convert the sample to `u24`
-            // format.
-            decoded_channels[i].push(u24::from_sample(*s).to_ne_bytes());
+            ch.push(u24::from_sample(*s).to_ne_bytes());
         }
     }
 }
 
 #[inline]
 fn decode_i32_packet(
-    decoded_channels: &mut Vec<Vec<f32>>,
+    decoded_channels: &mut [Vec<f32>],
     packet: Cow<AudioBuffer<i32>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
         for s in packet.chan(i).iter() {
-            decoded_channels[i].push(FromSample::from_sample(*s));
+            ch.push(FromSample::from_sample(*s));
         }
     }
 }
 
 #[inline]
 fn decode_f32_packet(
-    decoded_channels: &mut Vec<Vec<f32>>,
+    decoded_channels: &mut [Vec<f32>],
     packet: Cow<AudioBuffer<f32>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
-        decoded_channels[i].extend_from_slice(packet.chan(i));
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
+        ch.extend_from_slice(packet.chan(i));
     }
 }
 
 #[inline]
 fn decode_f64_packet(
-    decoded_channels: &mut Vec<Vec<f64>>,
+    decoded_channels: &mut [Vec<f64>],
     packet: Cow<AudioBuffer<f64>>,
     num_channels: NonZeroUsize,
 ) {
-    for i in 0..num_channels.get() {
-        decoded_channels[i].extend_from_slice(packet.chan(i));
+    for (i, ch) in decoded_channels
+        .iter_mut()
+        .enumerate()
+        .take(num_channels.get())
+    {
+        ch.extend_from_slice(packet.chan(i));
     }
 }
 

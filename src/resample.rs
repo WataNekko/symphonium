@@ -25,13 +25,13 @@ pub(crate) struct ResamplerKey {
     quality: u16,
 }
 
-pub(crate) fn get_resampler<'a>(
-    resamplers: &'a mut HashMap<ResamplerKey, PacketResampler<f32, Sequential<f32>>>,
+pub(crate) fn get_resampler(
+    resamplers: &mut HashMap<ResamplerKey, PacketResampler<f32, Sequential<f32>>>,
     resample_quality: ResampleQuality,
     pcm_sr: NonZeroU32,
     target_sr: NonZeroU32,
     num_channels: NonZeroUsize,
-) -> &'a mut PacketResampler<f32, Sequential<f32>> {
+) -> &mut PacketResampler<f32, Sequential<f32>> {
     let key = ResamplerKey {
         pcm_sr,
         target_sr,

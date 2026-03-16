@@ -21,7 +21,7 @@ impl DecodedAudioF32 {
     /// * `data` - The deinterleaved audio data.
     /// * `sample_rate` - The sample rate of this resource.
     /// * `original_sample_rate` - The sample rate of the audio resource before
-    /// it was resampled (if it was resampled).
+    ///   it was resampled (if it was resampled).
     pub fn new(
         data: Vec<Vec<f32>>,
         sample_rate: NonZeroU32,
@@ -64,15 +64,15 @@ impl std::fmt::Debug for DecodedAudioF32 {
     }
 }
 
-impl Into<DecodedAudio> for DecodedAudioF32 {
-    fn into(self) -> DecodedAudio {
-        let channels = self.channels();
-        let frames = self.frames();
+impl From<DecodedAudioF32> for DecodedAudio {
+    fn from(value: DecodedAudioF32) -> Self {
+        let channels = value.channels();
+        let frames = value.frames();
 
         DecodedAudio {
-            resource_type: DecodedAudioType::F32(self.data),
-            sample_rate: self.sample_rate,
-            original_sample_rate: self.original_sample_rate,
+            resource_type: DecodedAudioType::F32(value.data),
+            sample_rate: value.sample_rate,
+            original_sample_rate: value.original_sample_rate,
             channels,
             frames,
         }
@@ -121,7 +121,7 @@ impl DecodedAudio {
     /// * `resource_type` - The deinterleaved audio data.
     /// * `sample_rate` - The sample rate of this resource.
     /// * `original_sample_rate` - The sample rate of the audio resource before
-    /// it was resampled (if it was resampled).
+    ///   it was resampled (if it was resampled).
     pub fn new(
         resource_type: DecodedAudioType,
         sample_rate: NonZeroU32,
@@ -239,9 +239,17 @@ impl DecodedAudio {
     /// remaining samples were filled with zeros.)
     ///
     /// The will return an error if the given channel does not exist.
-    pub fn fill_channel(&self, channel: usize, frame: usize, buf: &mut [f32]) -> Result<usize, ()> {
+    pub fn fill_channel(
+        &self,
+        channel: usize,
+        frame: usize,
+        buf: &mut [f32],
+    ) -> Result<usize, FillChannelError> {
         if channel >= self.channels {
-            return Err(());
+            return Err(FillChannelError {
+                got_index: channel,
+                num_channels: self.channels,
+            });
         }
 
         if frame >= self.frames {
@@ -287,7 +295,7 @@ impl DecodedAudio {
                         u24(u32::from_le_bytes([b[0], b[1], b[2], 0]))
                     } else {
                         // In big-endian the MSB is the first byte.
-                        u24(u32::from_be_bytes([0, b[1], b[2], b[3]]))
+                        u24(u32::from_be_bytes([0, b[0], b[1], b[2]]))
                     };
 
                     buf_part[i] = FromSample::from_sample(s);
@@ -400,8 +408,8 @@ impl DecodedAudio {
                     } else {
                         // In big-endian the MSB is the first byte. Drop it.
                         (
-                            u24(u32::from_be_bytes([0, b_l[1], b_l[2], b_l[3]])),
-                            u24(u32::from_be_bytes([0, b_r[1], b_r[2], b_r[3]])),
+                            u24(u32::from_be_bytes([0, b_l[0], b_l[1], b_l[2]])),
+                            u24(u32::from_be_bytes([0, b_r[0], b_r[1], b_r[2]])),
                         )
                     };
 
@@ -550,5 +558,24 @@ mod tests {
         let fill_frames = test_pcm.fill_channel(0, 1, &mut out_buf[0..4]);
         assert_eq!(fill_frames, Ok(3));
         assert_eq!(&out_buf[0..4], &[2.0, 3.0, 4.0, 0.0]);
+    }
+}
+
+/// An error occured while using [`DecodedAudio::fill_channel`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FillChannelError {
+    pub got_index: usize,
+    pub num_channels: usize,
+}
+
+impl std::error::Error for FillChannelError {}
+
+impl std::fmt::Display for FillChannelError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "channel index {} out of bounds for DecodedAudio with {} channels",
+            self.got_index, self.num_channels
+        )
     }
 }
