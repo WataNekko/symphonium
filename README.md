@@ -11,14 +11,17 @@ The resulting `DecodedAudio` resources are stored in their native sample format 
 ## Example
 
 ```rust
-/// A struct used to load audio files.
+// A struct used to load audio files.
 let mut loader = SymphoniumLoader::new();
 
-/// Load an audio file.
+// Probe the audio file.
+let probed = loader.probe_from_file(file_path).unwrap();
+
+// Load an audio file.
 let audio_data = loader
-    .load(
+    .decode(
         // The path to the audio file.
-        file_path,    
+        probed,    
         // The target sample rate. If this differs from the
         // file's sample rate, then it will be resampled.
         // If you wish to never resample, set this to `None`.
@@ -35,23 +38,24 @@ let audio_data = loader
     )
     .unwrap();
 
-/// Fill a stereo buffer with samples starting at frame 100.
+// Fill a stereo buffer with samples starting at frame 100.
 let mut buf_l = vec![0.0f32; 512];
 let mut buf_r = vec![0.0f32; 512];
 audio_data.fill_stereo(100, &mut buf_l, &mut buf_r);
 
-/// Alternatively, if you don't need to save memory, you can
-/// load directly to an `f32` format.
+// Alternatively, if you don't need to save memory, you can
+// decode directly to an `f32` format.
+let probed = loader.probe_from_file(file_path).unwrap();
 let audio_data_f32 = loader
-    .load_f32(
-        file_path, 
+    .decode_f32(
+        probed, 
         Some(sample_rate),
         ResampleQuality::Normal,
         None
     )
     .unwrap();
 
-/// Print info about the data (`data` is a `Vec<Vec<f32>>`).
+// Print info about the data (`data` is a `Vec<Vec<f32>>`).
 println!("num channels: {}" audio_data_f32.data.len());
 println!("num frames: {}" audio_data_f32.data[0].len());
 ```
@@ -59,7 +63,7 @@ println!("num frames: {}" audio_data_f32.data[0].len());
 
 By default, only `wav` and `ogg` support is enabled. If you need more formats, enable them as features in your `Cargo.toml` file like this:
 
-`symphonium = { version = "0.7.1", features = ["mp3", "flac"] }`
+`symphonium = { version = "0.8", features = ["mp3", "flac"] }`
 
 Available codecs:
 

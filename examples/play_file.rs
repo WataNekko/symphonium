@@ -48,9 +48,14 @@ pub fn main() {
     tracing::info!("Selected stream sample rate: {}", sample_rate);
 
     let mut loader = SymphoniumLoader::new();
+
+    // Probe the audio file.
+    let probed = loader.probe_from_file(file_path).unwrap();
+
+    // Decode the probed data.
     let audio_data = loader
-        .load(
-            file_path,
+        .decode(
+            probed,
             #[cfg(feature = "resampler")]
             Some(sample_rate),
             #[cfg(feature = "resampler")]

@@ -53,9 +53,12 @@ pub fn main() {
     tracing::info!("Selected stream sample rate: {}", sample_rate);
 
     let mut loader = SymphoniumLoader::new();
+
+    let probed = loader.probe_from_file(file_path).unwrap();
+
     let audio_data: DecodedAudio = loader
-        .load_stretched(
-            file_path,
+        .decode_stretched(
+            probed,
             ratio,
             Some(sample_rate),   // target_sample_rate
             &Default::default(), // config

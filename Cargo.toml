@@ -96,7 +96,6 @@ log = ["dep:log"]
 
 [dependencies]
 symphonia = { version = "0.5.5", default-features = false }
-fast-interleave = "0.1.3"
 fixed-resample = { version = "0.10", default-features = false, features = [
     "resampler",
 ], optional = true }

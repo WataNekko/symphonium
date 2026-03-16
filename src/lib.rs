@@ -9,16 +9,19 @@
 //! ## Example
 //!
 //! ```ignore
-//! /// A struct used to load audio files.
+//! // A struct used to load audio files.
 //! let mut loader = SymphoniumLoader::new();
 //!
 //! let target_sample_rate = NonZeroU32::new(44100).unwrap();
 //!
-//! /// Load an audio file.
+//! // Probe the audio file.
+//! let probed = loader.probe_from_file(file_path).unwrap();
+//!
+//! // Decode the probed data.
 //! let audio_data = loader
-//!     .load(
+//!     .decode(
 //!         // The path to the audio file.
-//!         file_path,    
+//!         probed,    
 //!         // The target sample rate. If this differs from the
 //!         // file's sample rate, then it will be resampled.
 //!         // If you wish to never resample, set this to `None`.
@@ -35,23 +38,24 @@
 //!     )
 //!     .unwrap();
 //!
-//! /// Fill a stereo buffer with samples starting at frame 100.
+//! // Fill a stereo buffer with samples starting at frame 100.
 //! let mut buf_l = vec![0.0f32; 512];
 //! let mut buf_r = vec![0.0f32; 512];
 //! audio_data.fill_stereo(100, &mut buf_l, &mut buf_r);
 //!
-//! /// Alternatively, if you don't need to save memory, you can
-//! /// load directly to an `f32` format.
+//! // Alternatively, if you don't need to save memory, you can
+//! // decode directly to an `f32` format.
+//! let probed = loader.probe_from_file(file_path).unwrap();
 //! let audio_data_f32 = loader
-//!     .load_f32(
-//!         file_path,
+//!     .decode_f32(
+//!         probed,
 //!         Some(target_sample_rate),
 //!         ResampleQuality::Normal,
 //!         None
 //!     )
 //!     .unwrap();
 //!
-//! /// Print info about the data (`data` is a `Vec<Vec<f32>>`).
+//! // Print info about the data (`data` is a `Vec<Vec<f32>>`).
 //! println!("num channels: {}" audio_data_f32.data.len());
 //! println!("num frames: {}" audio_data_f32.data[0].len());
 //! ```
@@ -60,7 +64,7 @@
 //! By default, only `wav` and `ogg` support is enabled. If you need more formats, enable them
 //! as features in your `Cargo.toml` file like this:
 //!
-//! `symphonium = { version = "0.7.1", features = ["mp3", "flac"] }`
+//! `symphonium = { version = "0.8", features = ["mp3", "flac"] }`
 //!
 //! Available codecs:
 //!
@@ -162,317 +166,9 @@ impl SymphoniumLoader {
         }
     }
 
-    /// Load an audio file from the given path.
+    /// Load an audio file from the given path and probe its metadata.
     ///
-    /// * `path` - The path to the audio file stored on disk.
-    /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
-    /// sample rate. (No resampling will occur if the audio file's sample rate is already
-    /// the target sample rate). If this is `None`, then the file will not be resampled
-    /// and it will stay its original sample rate.
-    ///     * Note that resampling will always convert the sample format to `f32`. If
-    /// saving memory is a concern, then set this to `None` and resample in realtime.
-    /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
-    /// doesn't match the source sample rate.
-    ///     - Has no effect if `target_sample_rate` is `None`.
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    pub fn load<P: AsRef<Path>>(
-        &mut self,
-        path: P,
-        #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
-        #[cfg(feature = "resampler")] resample_quality: ResampleQuality,
-        max_bytes: Option<usize>,
-    ) -> Result<DecodedAudio, LoadError> {
-        let probed = self.probe_from_file(path)?;
-        self.decode_probed(
-            probed,
-            #[cfg(feature = "resampler")]
-            target_sample_rate,
-            #[cfg(feature = "resampler")]
-            resample_quality,
-            max_bytes,
-        )
-    }
-
-    /// Load an audio source from RAM.
-    ///
-    /// * `source` - The audio source which implements the [`MediaSource`] trait.
-    /// * `hint` - An optional hint to help the format registry guess what format reader is
-    /// appropriate.
-    /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
-    /// sample rate. (No resampling will occur if the audio file's sample rate is already
-    /// the target sample rate). If this is `None`, then the file will not be resampled
-    /// and it will stay its original sample rate.
-    ///     * Note that resampling will always convert the sample format to `f32`. If
-    /// saving memory is a concern, then set this to `None` and resample in realtime.
-    /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
-    /// doesn't match the source sample rate.
-    ///     - Has no effect if `target_sample_rate` is `None`.
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    pub fn load_from_source(
-        &mut self,
-        source: Box<dyn MediaSource>,
-        hint: Option<Hint>,
-        #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
-        #[cfg(feature = "resampler")] resample_quality: ResampleQuality,
-        max_bytes: Option<usize>,
-    ) -> Result<DecodedAudio, LoadError> {
-        let probed = self.probe_from_source(source, hint)?;
-        self.decode_probed(
-            probed,
-            #[cfg(feature = "resampler")]
-            target_sample_rate,
-            #[cfg(feature = "resampler")]
-            resample_quality,
-            max_bytes,
-        )
-    }
-
-    /// Load an audio file from the given path using a custom resampler.
-    ///
-    /// * `path` - The path to the audio file stored on disk.
-    /// * `target_sample_rate` - The target sample rate. (No resampling will occur if the audio
-    /// file's sample rate is already the target sample rate).
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    /// * `get_resampler` - Get the custom sampler with the desired parameters.
-    #[cfg(feature = "resampler")]
-    pub fn load_with_resampler<'a, P: AsRef<Path>>(
-        &mut self,
-        path: P,
-        target_sample_rate: NonZeroU32,
-        max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
-    ) -> Result<DecodedAudio, LoadError> {
-        let probed = self.probe_from_file(path)?;
-        self.decode_probed_with_resampler(probed, target_sample_rate, max_bytes, get_resampler)
-    }
-
-    /// Load an audio source from RAM using a custom resampler.
-    ///
-    /// * `source` - The audio source which implements the [`MediaSource`] trait.
-    /// * `hint` - An optional hint to help the format registry guess what format reader is
-    /// appropriate.
-    /// * `target_sample_rate` - The target sample rate. (No resampling will occur if the audio
-    /// file's sample rate is already the target sample rate).
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    /// * `get_resampler` - Get the custom sampler with the desired parameters.
-    #[cfg(feature = "resampler")]
-    pub fn load_from_source_with_resampler<'a>(
-        &mut self,
-        source: Box<dyn MediaSource>,
-        hint: Option<Hint>,
-        target_sample_rate: NonZeroU32,
-        max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
-    ) -> Result<DecodedAudio, LoadError> {
-        let probed = self.probe_from_source(source, hint)?;
-        self.decode_probed_with_resampler(probed, target_sample_rate, max_bytes, get_resampler)
-    }
-
-    /// Load an audio file from the given path and convert to an f32 sample format.
-    ///
-    /// * `path` - The path to the audio file stored on disk.
-    /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
-    /// sample rate. (No resampling will occur if the audio file's sample rate is already
-    /// the target sample rate). If this is `None`, then the file will not be resampled
-    /// and it will stay its original sample rate.
-    ///     * Note that resampling will always convert the sample format to `f32`. If
-    /// saving memory is a concern, then set this to `None` and resample in realtime.
-    /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
-    /// doesn't match the source sample rate.
-    ///     - Has no effect if `target_sample_rate` is `None`.
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    pub fn load_f32<P: AsRef<Path>>(
-        &mut self,
-        path: P,
-        #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
-        #[cfg(feature = "resampler")] resample_quality: ResampleQuality,
-        max_bytes: Option<usize>,
-    ) -> Result<DecodedAudioF32, LoadError> {
-        let probed = self.probe_from_file(path)?;
-        self.decode_probed_f32(
-            probed,
-            #[cfg(feature = "resampler")]
-            target_sample_rate,
-            #[cfg(feature = "resampler")]
-            resample_quality,
-            max_bytes,
-        )
-    }
-
-    /// Load an audio source from RAM and convert to an f32 sample format.
-    ///
-    /// * `source` - The audio source which implements the [`MediaSource`] trait.
-    /// * `hint` - An optional hint to help the format registry guess what format reader is
-    /// appropriate.
-    /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
-    /// sample rate. (No resampling will occur if the audio file's sample rate is already
-    /// the target sample rate). If this is `None`, then the file will not be resampled
-    /// and it will stay its original sample rate.
-    ///     * Note that resampling will always convert the sample format to `f32`. If
-    /// saving memory is a concern, then set this to `None` and resample in realtime.
-    /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
-    /// doesn't match the source sample rate.
-    ///     - Has no effect if `target_sample_rate` is `None`.
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    pub fn load_f32_from_source(
-        &mut self,
-        source: Box<dyn MediaSource>,
-        hint: Option<Hint>,
-        #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
-        #[cfg(feature = "resampler")] resample_quality: ResampleQuality,
-        max_bytes: Option<usize>,
-    ) -> Result<DecodedAudioF32, LoadError> {
-        let probed = self.probe_from_source(source, hint)?;
-        self.decode_probed_f32(
-            probed,
-            #[cfg(feature = "resampler")]
-            target_sample_rate,
-            #[cfg(feature = "resampler")]
-            resample_quality,
-            max_bytes,
-        )
-    }
-
-    /// Load an audio file from the given path using a custom resampler and convert to an f32
-    /// sample format.
-    ///
-    /// * `path` - The path to the audio file stored on disk.
-    /// * `target_sample_rate` - The target sample rate. (No resampling will occur if the audio
-    /// file's sample rate is already the target sample rate).
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    /// * `get_resampler` - Get the custom sampler with the desired parameters.
-    #[cfg(feature = "resampler")]
-    pub fn load_f32_with_resampler<'a, P: AsRef<Path>>(
-        &mut self,
-        path: P,
-        target_sample_rate: NonZeroU32,
-        max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
-    ) -> Result<DecodedAudioF32, LoadError> {
-        let probed = self.probe_from_file(path)?;
-        self.decode_probed_f32_with_resampler(probed, target_sample_rate, max_bytes, get_resampler)
-    }
-
-    /// Load an audio source from RAM using a custom resampler and convert to an f32 sample
-    /// format.
-    ///
-    /// * `source` - The audio source which implements the [`MediaSource`] trait.
-    /// * `hint` - An optional hint to help the format registry guess what format reader is
-    /// appropriate.
-    /// * `target_sample_rate` - The target sample rate. (No resampling will occur if the audio
-    /// file's sample rate is already the target sample rate).
-    /// * `max_bytes` - The maximum size in bytes that the resulting `DecodedAudio`
-    /// resource can  be in RAM. If the resulting resource is larger than this, then an error
-    /// will be returned instead. This is useful to avoid locking up or crashing the system
-    /// if the use tries to load a really large audio file.
-    ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    /// * `get_resampler` - Get the custom sampler with the desired parameters.
-    #[cfg(feature = "resampler")]
-    pub fn load_f32_from_source_with_resampler<'a>(
-        &mut self,
-        source: Box<dyn MediaSource>,
-        hint: Option<Hint>,
-        target_sample_rate: NonZeroU32,
-        max_bytes: Option<usize>,
-        get_resampler: impl FnOnce(ResamplerParams) -> &'a mut PacketResampler<f32, Sequential<f32>>,
-    ) -> Result<DecodedAudioF32, LoadError> {
-        let probed = self.probe_from_source(source, hint)?;
-        self.decode_probed_f32_with_resampler(probed, target_sample_rate, max_bytes, get_resampler)
-    }
-
-    /// Load an audio file from the given path and convert to an f32 sample format. The sample will
-    /// be stretched (pitch shifted) by the given amount.
-    ///
-    /// * `source` - The audio source which implements the [`MediaSource`] trait.
-    /// * `stretch` - The amount of stretching (`new_length / old_length`). A value of `1.0` is no
-    /// change, a value less than `1.0` will increase the pitch & decrease the length, and a value
-    /// greater than `1.0` will decrease the pitch & increase the length. If a `target_sample_rate`
-    /// is given, then the final amount will automatically be adjusted to account for that.
-    /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
-    /// sample rate. If this is `None`, then the file will not be resampled and it will stay its
-    /// original sample rate.
-    ///     * Note that resampling will always convert the sample format to `f32`. If
-    /// saving memory is a concern, then set this to `None` and resample in realtime.
-    /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
-    /// doesn't match the source sample rate.
-    ///     - Has no effect if `target_sample_rate` is `None`.
-    /// * `config` - Extra configuration options.
-    #[cfg(feature = "stretch-sinc-resampler")]
-    pub fn load_stretched<P: AsRef<Path>>(
-        &mut self,
-        path: P,
-        stretch: f64,
-        target_sample_rate: Option<NonZeroU32>,
-        config: &DecodeStretchedConfig,
-    ) -> Result<DecodedAudioF32, LoadError> {
-        let probed = self.probe_from_file(path)?;
-        self.decode_probed_stretched(probed, stretch, target_sample_rate, config)
-    }
-
-    /// Load an audio source from RAM and convert to an f32 sample format. The sample will be
-    /// stretched (pitch shifted) by the given amount.
-    ///
-    /// * `source` - The audio source which implements the [`MediaSource`] trait.
-    /// * `hint` - An optional hint to help the format registry guess what format reader is
-    /// appropriate.
-    /// * `stretch` - The amount of stretching (`new_length / old_length`). A value of `1.0` is no
-    /// change, a value less than `1.0` will increase the pitch & decrease the length, and a value
-    /// greater than `1.0` will decrease the pitch & increase the length. If a `target_sample_rate`
-    /// is given, then the final amount will automatically be adjusted to account for that.
-    /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
-    /// sample rate. If this is `None`, then the file will not be resampled and it will stay its
-    /// original sample rate.
-    ///     * Note that resampling will always convert the sample format to `f32`. If
-    /// saving memory is a concern, then set this to `None` and resample in realtime.
-    /// * `resample_quality` - The quality of the resampler to use if the `target_sample_rate`
-    /// doesn't match the source sample rate.
-    ///     - Has no effect if `target_sample_rate` is `None`.
-    /// * `config` - Extra configuration options.
-    #[cfg(feature = "stretch-sinc-resampler")]
-    pub fn load_from_source_stretched(
-        &mut self,
-        source: Box<dyn MediaSource>,
-        hint: Option<Hint>,
-        stretch: f64,
-        target_sample_rate: Option<NonZeroU32>,
-        config: &DecodeStretchedConfig,
-    ) -> Result<DecodedAudioF32, LoadError> {
-        let probed = self.probe_from_source(source, hint)?;
-        self.decode_probed_stretched(probed, stretch, target_sample_rate, config)
-    }
-
-    /// Load an audio file from the given path and probe its metadata without decoding it.
-    ///
-    /// This can be useful if you wish to read metadata about the audio file or override
-    /// its sample rate before decoding.
+    /// This method does not decode the audio file.
     pub fn probe_from_file<P: AsRef<Path>>(&self, path: P) -> Result<ProbedAudioSource, LoadError> {
         let path: &Path = path.as_ref();
 
@@ -492,10 +188,9 @@ impl SymphoniumLoader {
         self.probe_from_source(Box::new(file), Some(hint))
     }
 
-    /// Load an audio source from RAM and probe its metadata without decoding it.
+    /// Load an audio source from RAM and probe its metadata.
     ///
-    /// This can be useful if you wish to read metadata about the audio file or override
-    /// its sample rate before decoding.
+    /// This method does not decode the audio file.
     pub fn probe_from_source(
         &self,
         source: Box<dyn MediaSource>,
@@ -550,7 +245,10 @@ impl SymphoniumLoader {
         })
     }
 
-    /// Decode the probed audio source.
+    /// Decode a probed audio source.
+    ///
+    /// The probed audio source can be loaded with [`SymphoniumLoader::probe_from_file`] or
+    /// [`SymphoniumLoader::probe_from_source`].
     ///
     /// * `probed` - The probed audio source.
     /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
@@ -567,7 +265,7 @@ impl SymphoniumLoader {
     /// will be returned instead. This is useful to avoid locking up or crashing the system
     /// if the use tries to load a really large audio file.
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    pub fn decode_probed(
+    pub fn decode(
         &mut self,
         probed: ProbedAudioSource,
         #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
@@ -595,6 +293,9 @@ impl SymphoniumLoader {
 
     /// Decode the probed audio source using a custom resampler.
     ///
+    /// The probed audio source can be loaded with [`SymphoniumLoader::probe_from_file`] or
+    /// [`SymphoniumLoader::probe_from_source`].
+    ///
     /// * `probed` - The probed audio source.
     /// * `target_sample_rate` - The target sample rate. (No resampling will occur if the audio
     /// file's sample rate is already the target sample rate).
@@ -605,7 +306,7 @@ impl SymphoniumLoader {
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
     /// * `get_resampler` - Get the custom sampler with the desired parameters.
     #[cfg(feature = "resampler")]
-    pub fn decode_probed_with_resampler<'a>(
+    pub fn decode_with_resampler<'a>(
         &mut self,
         probed: ProbedAudioSource,
         target_sample_rate: NonZeroU32,
@@ -623,6 +324,9 @@ impl SymphoniumLoader {
 
     /// Decode the probed audio source and convert to an f32 sample format.
     ///
+    /// The probed audio source can be loaded with [`SymphoniumLoader::probe_from_file`] or
+    /// [`SymphoniumLoader::probe_from_source`].
+    ///
     /// * `probed` - The probed audio source.
     /// * `target_sample_rate` - If this is `Some`, then the file will be resampled to that
     /// sample rate. (No resampling will occur if the audio file's sample rate is already
@@ -638,7 +342,7 @@ impl SymphoniumLoader {
     /// will be returned instead. This is useful to avoid locking up or crashing the system
     /// if the use tries to load a really large audio file.
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
-    pub fn decode_probed_f32(
+    pub fn decode_f32(
         &mut self,
         probed: ProbedAudioSource,
         #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
@@ -667,6 +371,9 @@ impl SymphoniumLoader {
     /// Decode the probed audio source and convert it to an f32 sample format, and resample
     /// with a custom resampler.
     ///
+    /// The probed audio source can be loaded with [`SymphoniumLoader::probe_from_file`] or
+    /// [`SymphoniumLoader::probe_from_source`].
+    ///
     /// * `probed` - The probed audio source.
     /// * `target_sample_rate` - The target sample rate. (No resampling will occur if the audio
     /// file's sample rate is already the target sample rate).
@@ -677,7 +384,7 @@ impl SymphoniumLoader {
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
     /// * `get_resampler` - Get the custom sampler with the desired parameters.
     #[cfg(feature = "resampler")]
-    pub fn decode_probed_f32_with_resampler<'a>(
+    pub fn decode_f32_with_resampler<'a>(
         &mut self,
         probed: ProbedAudioSource,
         target_sample_rate: NonZeroU32,
@@ -694,7 +401,10 @@ impl SymphoniumLoader {
     }
 
     /// Decode the probed audio source and convert to an f32 sample format. The sample will
-    /// be stretched (pitch shifted) by the given amount.
+    /// be stretched (pitch/time shifted) by the given amount.
+    ///
+    /// The probed audio source can be loaded with [`SymphoniumLoader::probe_from_file`] or
+    /// [`SymphoniumLoader::probe_from_source`].
     ///
     /// * `probed` - The probed audio source.
     /// * `stretch` - The amount of stretching (`new_length / old_length`). A value of `1.0` is no
@@ -711,7 +421,7 @@ impl SymphoniumLoader {
     ///     - Has no effect if `target_sample_rate` is `None`.
     /// * `config` - Extra configuration options.
     #[cfg(feature = "stretch-sinc-resampler")]
-    pub fn decode_probed_stretched(
+    pub fn decode_stretched(
         &mut self,
         probed: ProbedAudioSource,
         stretch: f64,
