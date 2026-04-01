@@ -134,16 +134,16 @@ pub static DEFAULT_MAX_BYTES: usize = 1_000_000_000;
 
 /// Used to load audio files into RAM. This stores samples in
 /// their native sample format when possible to save memory.
-pub struct SymphoniumLoader {
+pub struct SymphoniumLoader<'a> {
     // Re-use resamplers to improve performance.
     #[cfg(feature = "resampler")]
     resamplers: HashMap<ResamplerKey, PacketResampler<f32, Sequential<f32>>>,
 
-    codec_registry: &'static CodecRegistry,
-    probe: &'static Probe,
+    codec_registry: &'a CodecRegistry,
+    probe: &'a Probe,
 }
 
-impl SymphoniumLoader {
+impl<'a> SymphoniumLoader<'a> {
     /// Construct a new audio file loader.
     pub fn new() -> Self {
         Self {
@@ -155,8 +155,8 @@ impl SymphoniumLoader {
     }
 
     pub fn with_codec_registry_and_probe(
-        codec_registry: &'static CodecRegistry,
-        probe: &'static Probe,
+        codec_registry: &'a CodecRegistry,
+        probe: &'a Probe,
     ) -> Self {
         Self {
             #[cfg(feature = "resampler")]
@@ -306,7 +306,7 @@ impl SymphoniumLoader {
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
     /// * `get_resampler` - Get the custom sampler with the desired parameters.
     #[cfg(feature = "resampler")]
-    pub fn decode_with_resampler<'a>(
+    pub fn decode_with_resampler(
         &mut self,
         probed: ProbedAudioSource,
         target_sample_rate: NonZeroU32,
@@ -384,7 +384,7 @@ impl SymphoniumLoader {
     ///     * If this is `None`, then default of `1_000_000_000` (1GB) will be used.
     /// * `get_resampler` - Get the custom sampler with the desired parameters.
     #[cfg(feature = "resampler")]
-    pub fn decode_f32_with_resampler<'a>(
+    pub fn decode_f32_with_resampler(
         &mut self,
         probed: ProbedAudioSource,
         target_sample_rate: NonZeroU32,
@@ -438,7 +438,7 @@ impl SymphoniumLoader {
     }
 }
 
-impl Default for SymphoniumLoader {
+impl<'a> Default for SymphoniumLoader<'a> {
     fn default() -> Self {
         Self::new()
     }
@@ -481,7 +481,7 @@ impl ProbedAudioSource {
 
 fn decode<'a>(
     mut probed: ProbedAudioSource,
-    codec_registry: &'static CodecRegistry,
+    codec_registry: &'a CodecRegistry,
     max_bytes: Option<usize>,
     #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
     #[cfg(feature = "resampler")] get_resampler: impl FnOnce(
@@ -527,7 +527,7 @@ fn decode<'a>(
 
 fn decode_f32<'a>(
     mut probed: ProbedAudioSource,
-    codec_registry: &'static CodecRegistry,
+    codec_registry: &'a CodecRegistry,
     max_bytes: Option<usize>,
     #[cfg(feature = "resampler")] target_sample_rate: Option<NonZeroU32>,
     #[cfg(feature = "resampler")] get_resampler: impl FnOnce(
@@ -573,7 +573,7 @@ fn decode_f32<'a>(
 #[cfg(feature = "resampler")]
 fn resample<'a>(
     mut source: ProbedAudioSource,
-    codec_registry: &'static CodecRegistry,
+    codec_registry: &'a CodecRegistry,
     max_bytes: Option<usize>,
     target_sample_rate: NonZeroU32,
     original_sample_rate: NonZeroU32,
@@ -629,7 +629,7 @@ impl Default for DecodeStretchedConfig {
 fn decode_f32_stretched(
     mut probed: ProbedAudioSource,
     stretch: f64,
-    codec_registry: &'static CodecRegistry,
+    codec_registry: &CodecRegistry,
     target_sample_rate: Option<NonZeroU32>,
     config: &DecodeStretchedConfig,
 ) -> Result<DecodedAudioF32, LoadError> {
